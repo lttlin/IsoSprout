@@ -6,75 +6,79 @@
     <title>IsoSprout</title>
     <meta
       name="description"
-      content="Pile up little islands on an isometric grid. Sculpt each column, switch terrain and save the result as a standalone SVG."
+      content="Build a little island on an isometric grid. Save a local project to keep editing or export the island as a standalone SVG."
     />
     <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./style.css" />
     <script defer src="./core.js"></script>
+    <script defer src="./lang.js"></script>
     <script defer src="./app.js"></script>
   </head>
   <body>
     <header>
-      <img src="./mark.svg" width="32" height="32" alt="" /><b>IsoSprout</b
-      ><small
-        ><span data-en>Block garden</span><span data-zh>方块小岛</span></small
-      >
-      <button id="lang" type="button" aria-label="English / 中文">中文</button>
-      <a href="https://github.com/lttlin/IsoSprout">GitHub ↗</a>
+      <img src="./mark.svg" width="32" height="32" alt="" />
+      <b>IsoSprout</b>
+      <small data-text="garden">Block garden</small>
+      <select id="lang" data-label="language" aria-label="Language">
+        <option value="auto" data-text="auto">Auto</option>
+        <option value="en" lang="en">English</option>
+        <option value="zh-Hans" lang="zh-Hans">简体中文</option>
+        <option value="zh-Hant" lang="zh-Hant">繁體中文</option>
+        <option value="ja" lang="ja">日本語</option>
+        <option value="ko" lang="ko">한국어</option>
+        <option value="es" lang="es">Español</option>
+      </select>
+      <a href="https://github.com/lttlin/IsoSprout">GitHub <span aria-hidden="true">↗</span></a>
     </header>
     <main>
       <section class="intro">
-        <h1>
-          <span data-en>An island, block by block.</span
-          ><span data-zh>从一块草地到一座岛</span>
-        </h1>
-        <p>
-          <span data-en
-            >Choose a material and tap a top face. Hold Shift to lower a
-            column.</span
-          ><span data-zh
-            >选择材质，点一下顶面就能堆起一层。按住 Shift 点击可降低高度。</span
-          >
-        </p>
+        <h1 data-text="title">An island, block by block.</h1>
+        <p data-text="intro">Choose a material and tap a top face. Hold Shift and tap to lower a column.</p>
       </section>
       <div class="desk">
-        <section class="stage"><div id="art" class="art"></div></section>
-        <section class="tools">
-          <div id="colors" class="row"></div>
-          <div id="modes" class="row">
-            <button id="raise">
-              <span data-en>Build</span><span data-zh>加高</span></button
-            ><button id="lower">
-              <span data-en>Lower</span><span data-zh>降低</span></button
-            ><button id="paint">
-              <span data-en>Paint</span><span data-zh>着色</span>
+        <section class="stage" data-label="grid">
+          <div id="art" class="art"></div>
+        </section>
+        <section class="tools" data-label="tools">
+          <div id="colors" class="row" role="group" data-label="colors"></div>
+          <div id="modes" class="row" role="group" data-label="modes">
+            <button id="raise" data-text="raise">Build</button>
+            <button id="lower" data-text="lower">Lower</button>
+            <button id="paint" data-text="paint">Paint</button>
+          </div>
+          <div class="row">
+            <button id="undo" aria-keyshortcuts="Control+Z Meta+Z" disabled>
+              <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M5 2 1.5 5.5 5 9M2 5.5h8a4 4 0 0 1 0 8H7"/></svg>
+              <span data-text="undo">Undo</span>
+            </button>
+            <button id="redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" disabled>
+              <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M5 2 1.5 5.5 5 9M2 5.5h8a4 4 0 0 1 0 8H7"/></svg>
+              <span data-text="redo">Redo</span>
+            </button>
+            <button id="rotate">
+              <span data-text="rotate">Rotate</span><span aria-hidden="true">↻</span>
             </button>
           </div>
           <div class="row">
-            <button id="undo">
-              ↶ <span data-en>Undo</span><span data-zh>撤回</span></button
-            ><button id="rotate">
-              <span data-en>Rotate</span><span data-zh>旋转</span> ↻
-            </button>
+            <button id="demo" data-text="demo">Sample island</button>
+            <button id="empty" data-text="empty">Flat sea</button>
           </div>
-          <div class="row">
-            <button id="demo">
-              <span data-en>Island</span><span data-zh>岛屿</span></button
-            ><button id="empty">
-              <span data-en>Flat sea</span><span data-zh>海面</span>
+          <div class="files">
+            <div class="row">
+              <button id="save-project" class="main" data-text="saveProject">Save project</button>
+              <button id="open-project" data-text="openProject">Open project</button>
+              <input id="project-file" type="file" accept=".json,application/json" data-label="openProject" hidden />
+            </div>
+            <button id="save">
+              <span data-text="exportSvg">Export SVG</span><span aria-hidden="true">↓</span>
             </button>
+            <small id="notice" role="status" aria-atomic="true"></small>
           </div>
-          <button class="main" id="save">
-            <span data-en>Save SVG</span><span data-zh>保存 SVG</span> ↓
-          </button>
         </section>
       </div>
       <footer>
-        <span id="status" role="status"></span
-        ><span
-          ><span data-en>Use Tab, then Enter to edit a tile</span
-          ><span data-zh>也可用 Tab 选格，回车编辑</span></span
-        >
+        <span id="status" role="status"></span>
+        <span id="keys" data-text="keys"></span>
       </footer>
     </main>
   </body>
