@@ -22,7 +22,7 @@ SVG 的每个面都可以在矢量软件中编辑，不能作为地形工程重�
 
 ## 本地运行
 
-浏览器打开 \`index.html\` 即可。使用 Node.js 22 或更新版本可以运行 \`npm test\` 检查核心逻辑，或用 \`npm run build\` 生成静态目录 \`dist/\`。无需安装依赖。
+浏览器打开 `index.html` 即可。使用 Node.js 22 或更新版本可以运行 `npm test` 检查核心逻辑，或用 `npm run build` 生成静态目录 `dist/`。无需安装依赖。
 
 灵感来自 [wrong-nebula/sculta](https://github.com/wrong-nebula/sculta)。本项目的实现和示例均独立编写。
 

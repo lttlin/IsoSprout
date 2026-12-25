@@ -24,7 +24,7 @@ The SVG contains individual faces you can edit in a vector editor. It does not s
 
 ## Run and test
 
-Open \`index.html\` directly in a browser. With Node.js 22 or newer, run \`npm test\` for the core logic and \`npm run build\` for a static copy in \`dist/\`. No package installation is needed.
+Open `index.html` directly in a browser. With Node.js 22 or newer, run `npm test` for the core logic and `npm run build` for a static copy in `dist/`. No package installation is needed.
 
 Inspiration · [wrong-nebula/sculta](https://github.com/wrong-nebula/sculta). The implementation and sample data here are independent.
 
