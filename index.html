@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>IsoSprout</title>
+    <meta
+      name="description"
+      content="Pile up little islands on an isometric grid. Sculpt each column, switch terrain and save the result as a standalone SVG."
+    />
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script defer src="./core.js"></script>
+    <script defer src="./app.js"></script>
+  </head>
+  <body>
+    <header>
+      <img src="./mark.svg" width="32" height="32" alt="" /><b>IsoSprout</b
+      ><small
+        ><span data-en>Block garden</span><span data-zh>方块小岛</span></small
+      >
+      <button id="lang" type="button" aria-label="English / 中文">中文</button>
+      <a href="https://github.com/lttlin/IsoSprout">GitHub ↗</a>
+    </header>
+    <main>
+      <section class="intro">
+        <h1>
+          <span data-en>An island, block by block.</span
+          ><span data-zh>从一块草地到一座岛</span>
+        </h1>
+        <p>
+          <span data-en
+            >Choose a material and tap a top face. Hold Shift to lower a
+            column.</span
+          ><span data-zh
+            >选择材质，点一下顶面就能堆起一层。按住 Shift 点击可降低高度。</span
+          >
+        </p>
+      </section>
+      <div class="desk">
+        <section class="stage"><div id="art" class="art"></div></section>
+        <section class="tools">
+          <div id="colors" class="row"></div>
+          <div id="modes" class="row">
+            <button id="raise">
+              <span data-en>Build</span><span data-zh>加高</span></button
+            ><button id="lower">
+              <span data-en>Lower</span><span data-zh>降低</span></button
+            ><button id="paint">
+              <span data-en>Paint</span><span data-zh>着色</span>
+            </button>
+          </div>
+          <div class="row">
+            <button id="undo">
+              ↶ <span data-en>Undo</span><span data-zh>撤回</span></button
+            ><button id="rotate">
+              <span data-en>Rotate</span><span data-zh>旋转</span> ↻
+            </button>
+          </div>
+          <div class="row">
+            <button id="demo">
+              <span data-en>Island</span><span data-zh>岛屿</span></button
+            ><button id="empty">
+              <span data-en>Flat sea</span><span data-zh>海面</span>
+            </button>
+          </div>
+          <button class="main" id="save">
+            <span data-en>Save SVG</span><span data-zh>保存 SVG</span> ↓
+          </button>
+        </section>
+      </div>
+      <footer>
+        <span id="status" role="status"></span
+        ><span
+          ><span data-en>Use Tab, then Enter to edit a tile</span
+          ><span data-zh>也可用 Tab 选格，回车编辑</span></span
+        >
+      </footer>
+    </main>
+  </body>
+</html>
