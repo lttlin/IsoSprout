@@ -3,6 +3,7 @@
 const $ = (id) => document.getElementById(id)
 const { size, materials, heightLimit, maxBytes, version } = IsoSprout
 const editor = IsoSprout.createHistory()
+const defaultHeight = 2
 const colors = [
   ['#92d579', '#609951', '#457553'],
   ['#ffdf94', '#e5a160', '#b97a56'],
@@ -13,6 +14,8 @@ const colors = [
 ]
 let mode = 'raise'
 let material = 0
+let batch = null
+let batchResult = null
 let current = 0
 let language
 let notice = 'files'
@@ -58,6 +61,17 @@ function svgElement(tag, attributes = {}) {
 }
 
 const topFace = 'M-40 0 0 -19 40 0 0 19Z'
+const mapFace = 'M-29 -29H29V29H-29Z'
+
+function drawMapTile(group, i) {
+  const [h, k] = editor.cells[i]
+  const x = 30 + 60 * (i % size)
+  const y = 30 + 60 * Math.floor(i / size)
+  group.setAttribute('transform', `translate(${x} ${y})`)
+  const label = svgElement('text', { 'text-anchor': 'middle', y: 8 })
+  label.textContent = h
+  group.replaceChildren(svgElement('path', { fill: colors[k][0], d: mapFace }), label)
+}
 
 function drawColumn(group, i) {
   const [h, k] = editor.cells[i]
@@ -102,6 +116,8 @@ tiles.forEach((group, i) => {
 svg.setAttribute('role', 'group')
 svg.setAttribute('data-label', 'grid')
 svg.setAttribute('aria-describedby', 'keys')
+const highlight = svgElement('g', { class: 'selection', 'aria-hidden': 'true' })
+svg.append(highlight)
 // Draw above all columns so the keyboard cursor is visible even behind a cliff.
 const cursor = svgElement('g', { class: 'cursor', 'aria-hidden': 'true' })
 cursor.append(
@@ -121,13 +137,23 @@ function pointTo(i) {
 }
 
 let previous = editor.cells
+let mapView = false
 function render(relabel = false) {
   const focused = document.activeElement
+  const switchView = mapView !== Boolean(batch?.top)
+  if (switchView) {
+    mapView = !mapView
+    svg.classList.toggle('top-view', mapView)
+    svg.setAttribute('viewBox', mapView ? '0 0 540 540' : '0 0 768 562')
+    for (const path of cursor.children) path.setAttribute('d', mapView ? mapFace : topFace)
+  }
   let count = 0
   editor.cells.forEach(([h, k], i) => {
     count += h
-    if (h !== previous[i][0] || k !== previous[i][1]) drawColumn(tiles[i], i)
-    else if (!relabel) return
+    if (switchView || h !== previous[i][0] || k !== previous[i][1]) {
+      if (mapView) drawMapTile(tiles[i], i)
+      else drawColumn(tiles[i], i)
+    } else if (!relabel) return
     tiles[i].setAttribute('aria-label', t('cell', {
       x: i % size + 1, y: Math.floor(i / size) + 1, h, material: t(materials[k]),
     }))
@@ -142,14 +168,23 @@ function render(relabel = false) {
     n: size, count, unit: t(count === 1 ? 'block' : 'blocks'), limit: heightLimit,
   })
   if ($('status').textContent !== status) $('status').textContent = status
+  renderBatch()
 }
 
-function apply(grid) {
-  if (editor.replace(grid)) refresh()
+function replaceIsland(grid) {
+  const changed = editor.replace(grid)
+  batch = null
+  batchResult = null
+  refresh()
+  return changed
 }
 
 function historyStep(redo) {
-  if (redo ? editor.redo() : editor.undo()) refresh()
+  if (redo ? editor.redo() : editor.undo()) {
+    batch = null
+    batchResult = null
+    refresh()
+  }
 }
 
 function refresh() {
@@ -158,12 +193,30 @@ function refresh() {
 }
 
 function edit(i, shift) {
-  apply(IsoSprout.editCell(editor.cells, i, shift ? 'lower' : mode, material))
+  if (batch) {
+    batch.corners = IsoSprout.pickCorner(batch.corners, i)
+    batch.hover = null
+    renderBatch()
+  } else if (editor.replace(IsoSprout.editCell(editor.cells, i, shift ? 'lower' : mode, material))) {
+    batchResult = null
+    refresh()
+  }
 }
 
 $('art').addEventListener('focusin', (event) => {
   const tile = event.target.closest('[data-cell]')
-  if (tile) pointTo(Number(tile.dataset.cell))
+  if (tile) {
+    pointTo(Number(tile.dataset.cell))
+    previewCorner(current)
+  }
+})
+$('art').addEventListener('pointerover', (event) => {
+  const tile = event.target.closest('[data-cell]')
+  if (tile && event.pointerType !== 'touch') previewCorner(Number(tile.dataset.cell))
+})
+$('art').addEventListener('pointerleave', () => previewCorner(null))
+$('art').addEventListener('focusout', (event) => {
+  if (!$('art').contains(event.relatedTarget)) previewCorner(null)
 })
 $('art').addEventListener('click', (event) => {
   const tile = event.target.closest('[data-cell]')
@@ -176,7 +229,7 @@ $('art').addEventListener('keydown', (event) => {
   const key = event.key
   if (key === 'Enter' || key === ' ') {
     event.preventDefault()
-    edit(current, event.shiftKey)
+    if (!batch || !event.repeat) edit(current, event.shiftKey)
   } else if (key.startsWith('Arrow') || key === 'Home' || key === 'End') {
     event.preventDefault()
     tiles[IsoSprout.moveCell(current, key)].focus()
@@ -185,9 +238,128 @@ $('art').addEventListener('keydown', (event) => {
 
 function selectTools() {
   for (const button of $('colors').children)
-    button.setAttribute('aria-pressed', Number(button.dataset.mat) === material)
+    button.setAttribute('aria-pressed', Number(button.dataset.mat) === (batch?.material ?? material))
   for (const button of $('modes').children)
-    button.setAttribute('aria-pressed', button.id === mode)
+    button.setAttribute('aria-pressed', button.id === (batch?.action ?? mode))
+}
+
+function previewCorner(i) {
+  if (batch?.corners.length !== 1 || batch.hover === i) return
+  batch.hover = i
+  renderBatch()
+}
+
+function markArea(area) {
+  // This layer stays above occluding columns and never intercepts a tap.
+  const selected = new Set(area?.indices)
+  tiles.forEach((tile, i) => {
+    if (batch) tile.setAttribute('aria-pressed', selected.has(i))
+    else tile.removeAttribute('aria-pressed')
+  })
+  highlight.replaceChildren()
+  highlight.classList.toggle('tentative', batch?.corners.length === 1)
+  if (!area) return
+  for (const i of selected) {
+    const mark = svgElement('g', {
+      'data-mark': i, transform: tiles[i].getAttribute('transform'),
+    })
+    const d = mapView ? mapFace : topFace
+    mark.append(svgElement('path', { d }), svgElement('path', { d }))
+    if (batch.corners.includes(i)) {
+      const dot = mapView ? { cx: -18, cy: -18 } : { cx: 0, cy: 0 }
+      mark.append(svgElement('circle', { ...dot, r: 6 }))
+    }
+    highlight.append(mark)
+  }
+}
+
+function setText(id, text) {
+  if ($(id).textContent !== text) $(id).textContent = text
+}
+
+function renderBatch() {
+  selectTools()
+  const focused = document.activeElement
+  if (!batch && (focused === $('level') || focused === $('top-view') || $('batch-tools').contains(focused)))
+    $('batch').focus()
+  $('batch').setAttribute('aria-pressed', Boolean(batch))
+  $('top-view').hidden = !batch
+  $('top-view').setAttribute('aria-pressed', mapView)
+  $('level').hidden = !batch
+  $('batch-tools').hidden = !batch
+  $('height-row').hidden = batch?.action !== 'level'
+  setText('intro-text', t(batch ? 'batchIntro' : 'intro'))
+  setText('keys', t(batch ? 'batchKeys' : 'keys'))
+
+  if (!batch) {
+    markArea(null)
+    $('batch-apply').disabled = true
+    $('level-height').value = defaultHeight
+    setText('batch-rule', '')
+    setText('batch-apply', t('apply'))
+    setText('batch-status', batchResult ? t(batchResult.key, batchResult.values) : t('batchIdle'))
+    return
+  }
+
+  const { corners, action, material, height } = batch
+  const plan = IsoSprout.previewBatch(editor.cells, corners, batch)
+  const area = plan ?? IsoSprout.rectangle(corners[0], batch.hover ?? corners[0])
+  markArea(area)
+  let status = t('batchFirst')
+  if (area) {
+    const count = area.indices.length
+    status = t(plan ? 'batchReady' : 'batchNext', {
+      w: area.width, h: area.height, count, changed: plan?.changed,
+      unit: t(count === 1 ? 'tile' : 'tiles'),
+    })
+  }
+  setText('batch-status', status)
+  $('level-height').value = height
+  const rule = action === 'level' && height === 0 ? 'seaRule' : action + 'Rule'
+  setText('batch-rule', t(rule, { material: t(materials[material]), limit: heightLimit, height }))
+  setText('batch-apply', t(plan?.changed === 0 ? 'noChange' : 'apply'))
+  $('batch-apply').disabled = !plan?.changed
+}
+
+function finishBatch(key, values) {
+  batch = null
+  batchResult = { key, values }
+  refresh()
+  $('batch').focus()
+}
+
+function cancelBatch() {
+  finishBatch('cancelled')
+}
+
+$('batch').onclick = () => {
+  if (batch) return cancelBatch()
+  batch = { corners: [], hover: null, action: mode, material, height: defaultHeight, top: false }
+  batchResult = null
+  renderBatch()
+  tiles[current].focus()
+}
+$('top-view').onclick = () => {
+  if (!batch) return
+  batch.top = !batch.top
+  batch.hover = null
+  render()
+  tiles[current].focus()
+}
+for (let h = 0; h <= heightLimit; h++) $('level-height').add(new Option(h, h))
+$('level-height').onchange = (event) => {
+  const value = event.target.selectedIndex
+  if (!batch || value < 0 || value > heightLimit) return
+  batch.height = value
+  renderBatch()
+}
+$('batch-cancel').onclick = cancelBatch
+$('batch-apply').onclick = () => {
+  if (!batch) return
+  const plan = IsoSprout.previewBatch(editor.cells, batch.corners, batch)
+  if (!plan?.changed || !editor.replace(plan.cells)) return
+  const count = plan.indices.length
+  finishBatch('batchDone', { changed: plan.changed, count })
 }
 
 materials.forEach((name, i) => {
@@ -196,24 +368,41 @@ materials.forEach((name, i) => {
   button.dataset.mat = i
   button.dataset.text = name
   button.onclick = () => {
-    material = i
-    selectTools()
+    if (batch) batch.material = i
+    else material = i
+    renderBatch()
   }
   $('colors').append(button)
 })
 for (const button of $('modes').children) {
   button.onclick = () => {
-    mode = button.id
-    selectTools()
+    if (batch) batch.action = button.id
+    else if (button.id !== 'level') mode = button.id
+    renderBatch()
   }
 }
-$('demo').onclick = () => apply(IsoSprout.island())
-$('empty').onclick = () => apply(IsoSprout.flatSea())
-$('rotate').onclick = () => apply(IsoSprout.turn(editor.cells))
+$('demo').onclick = () => replaceIsland(IsoSprout.island())
+$('empty').onclick = () => replaceIsland(IsoSprout.flatSea())
+$('rotate').onclick = () => {
+  // Even on a rotationally symmetric island the corners have moved.
+  if (batch) {
+    batch.corners = batch.corners.map(IsoSprout.turnIndex)
+    batch.hover = null
+    pointTo(IsoSprout.turnIndex(current))
+  }
+  batchResult = null
+  editor.replace(IsoSprout.turn(editor.cells))
+  refresh()
+}
 $('undo').onclick = () => historyStep(false)
 $('redo').onclick = () => historyStep(true)
 
 document.addEventListener('keydown', (event) => {
+  if (batch && event.key === 'Escape') {
+    event.preventDefault()
+    cancelBatch()
+    return
+  }
   if (event.altKey || !(event.metaKey || event.ctrlKey)) return
   if (event.target.closest?.('input, select, textarea, [contenteditable]')) return
   const key = event.key.toLowerCase()
@@ -257,11 +446,9 @@ $('project-file').onchange = async (event) => {
     const grid = await IsoSprout.readProject(file)
     if (revision !== editor.revision) {
       showNotice('changed', true)
-    } else if (editor.replace(grid)) {
-      render()
-      showNotice('opened')
     } else {
-      showNotice('unchanged')
+      const changed = replaceIsland(grid)
+      showNotice(changed ? 'opened' : 'unchanged')
     }
   } catch (error) {
     const errors = ['readFailed', 'tooLarge', 'badFile', 'badVersion', 'badGrid', 'badCell']
@@ -280,5 +467,4 @@ $('lang').onchange = () => {
 window.addEventListener('languagechange', () => {
   if ($('lang').value === 'auto') updateLanguage()
 })
-selectTools()
 updateLanguage()

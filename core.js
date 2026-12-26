@@ -36,18 +36,66 @@ const IsoSprout = (() => {
 
   const inRange = (n, max) => Number.isInteger(n) && n >= 0 && n <= max
 
+  const isTile = i => inRange(i, size * size - 1)
+
+  function turnIndex(i) {
+    return (i % size) * size + size - 1 - Math.floor(i / size)
+  }
+
+  function pickCorner(corners, i) {
+    if (!isTile(i)) return corners
+    return corners.length === 1 ? [corners[0], i] : [i]
+  }
+
+  // Endpoints are inclusive, in grid coordinates, independent of projection.
+  function rectangle(first, last) {
+    if (!isTile(first) || !isTile(last)) return null
+    const x = Math.min(first % size, last % size)
+    const y = Math.floor(Math.min(first, last) / size)
+    const width = Math.abs(first % size - last % size) + 1
+    const height = Math.abs(Math.floor(first / size) - Math.floor(last / size)) + 1
+    const indices = []
+    for (let row = y; row < y + height; row++)
+      for (let col = x; col < x + width; col++) indices.push(row * size + col)
+    return { width, height, indices }
+  }
+
+  function editTile(tile, mode, material, height) {
+    const [h, m] = tile
+    if (mode === 'lower' && h > 0) return [h - 1, h === 1 ? sea : m]
+    if (mode === 'raise' && h < heightLimit) return [h + 1, material]
+    if (mode === 'paint' && m !== material) return [h, material]
+    if (mode === 'level' && inRange(height, heightLimit)) {
+      const surface = height === 0 ? sea : material
+      if (h !== height || m !== surface) return [height, surface]
+    }
+    return tile
+  }
+
   function editCell(grid, index, mode, material) {
     if (!inRange(index, grid.length - 1) || !inRange(material, materials.length - 1))
       return grid
-    const [h, m] = grid[index]
-    let next
-    if (mode === 'lower' && h > 0) next = [h - 1, h === 1 ? sea : m]
-    if (mode === 'raise' && h < heightLimit) next = [h + 1, material]
-    if (mode === 'paint' && m !== material) next = [h, material]
-    if (!next) return grid
+    const next = editTile(grid[index], mode, material)
+    if (next === grid[index]) return grid
     const result = grid.slice()
     result[index] = next
     return result
+  }
+
+  // Preview and commit use the same transformation. A preview never writes history.
+  function previewBatch(grid, corners, { action, material, height }) {
+    if (!Array.isArray(corners) || corners.length !== 2) return null
+    const area = rectangle(...corners)
+    if (!area || !inRange(material, materials.length - 1)) return null
+    if (!['raise', 'lower', 'paint', 'level'].includes(action)) return null
+    if (action === 'level' && !inRange(height, heightLimit)) return null
+    const cells = grid.slice()
+    let changed = 0
+    for (const i of area.indices) {
+      cells[i] = editTile(grid[i], action, material, height)
+      if (cells[i] !== grid[i]) changed++
+    }
+    return { ...area, changed, cells: changed ? cells : grid }
   }
 
   function moveCell(index, key) {
@@ -157,7 +205,8 @@ const IsoSprout = (() => {
 
   return {
     size, heightLimit, materials, maxBytes, version, island, flatSea,
-    turn, editCell, moveCell, serializeProject, parseProject, readProject, createHistory,
+    turn, turnIndex, pickCorner, rectangle, previewBatch, editCell, moveCell,
+    serializeProject, parseProject, readProject, createHistory,
   }
 })()
 

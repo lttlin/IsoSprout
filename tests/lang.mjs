@@ -70,3 +70,26 @@ test('only a valid explicit choice is saved, auto removes it, blocked storage is
   blocked.remember('es')
   blocked.remember('auto')
 })
+
+test('each language describes the active action, selection size, actual changes and exit state', () => {
+  for (const lang of locales) {
+    const tr = key => translate(lang, key, {
+      w: 2, h: 3, count: 6, changed: 4, unit: messages[lang].tiles,
+      limit: 7, height: 5, material: messages[lang].coral,
+    })
+    for (const key of [
+      'batchIntro', 'batchKeys', 'batchIdle', 'batchFirst', 'batchNext', 'batchReady',
+      'raiseRule', 'lowerRule', 'paintRule', 'levelRule', 'seaRule',
+      'apply', 'noChange', 'batchDone', 'cancelled', 'tile', 'tiles',
+    ]) {
+      assert.ok(tr(key).trim())
+      assert.doesNotMatch(tr(key), /undefined|\{/)
+    }
+    assert.match(tr('batchReady'), /2 × 3.*6.*4/)
+    assert.match(tr('raiseRule'), /7/)
+    assert.match(tr('levelRule'), /5/)
+    assert.match(tr('seaRule'), /0/)
+    for (const key of ['paintRule', 'levelRule', 'raiseRule'])
+      assert.ok(tr(key).includes(messages[lang].coral))
+  }
+})

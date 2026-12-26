@@ -33,11 +33,23 @@
     <main>
       <section class="intro">
         <h1 data-text="title">An island, block by block.</h1>
-        <p data-text="intro">Choose a material and tap a top face. Hold Shift and tap to lower a column.</p>
+        <p id="intro-text" data-text="intro">Choose a material and tap a top face. Hold Shift and tap to lower a column.</p>
       </section>
       <div class="desk">
-        <section class="stage" data-label="grid">
-          <div id="art" class="art"></div>
+        <section class="workspace" data-label="grid">
+          <div class="stage">
+            <div id="art" class="art"></div>
+          </div>
+          <div class="selection-bar">
+            <button id="batch" aria-pressed="false" aria-controls="batch-tools">
+              <svg aria-hidden="true" viewBox="0 0 16 16">
+                <rect x="1.5" y="2.5" width="13" height="11" rx="2" stroke-dasharray="3 3" />
+              </svg>
+              <span data-text="batch">Select area</span>
+            </button>
+            <button id="top-view" data-text="topView" aria-pressed="false" hidden>Top view</button>
+            <div id="batch-status" role="status" aria-atomic="true"></div>
+          </div>
         </section>
         <section class="tools" data-label="tools">
           <div id="colors" class="row" role="group" data-label="colors"></div>
@@ -45,6 +57,18 @@
             <button id="raise" data-text="raise">Build</button>
             <button id="lower" data-text="lower">Lower</button>
             <button id="paint" data-text="paint">Paint</button>
+            <button id="level" data-text="level" hidden>Level</button>
+          </div>
+          <div id="batch-tools" hidden>
+            <label id="height-row" hidden>
+              <span><span data-text="targetHeight">Target height</span> (0–7)</span>
+              <select id="level-height"></select>
+            </label>
+            <small id="batch-rule" aria-live="polite"></small>
+            <div class="row">
+              <button id="batch-apply" class="main" aria-describedby="batch-status batch-rule" disabled>Apply</button>
+              <button id="batch-cancel" data-text="cancel">Cancel</button>
+            </div>
           </div>
           <div class="row">
             <button id="undo" aria-keyshortcuts="Control+Z Meta+Z" disabled>
