@@ -3,7 +3,6 @@
 const $ = (id) => document.getElementById(id)
 const { size, materials, heightLimit, maxBytes, version } = IsoSprout
 const editor = IsoSprout.createHistory()
-const defaultHeight = 2
 const colors = [
   ['#92d579', '#609951', '#457553'],
   ['#ffdf94', '#e5a160', '#b97a56'],
@@ -13,7 +12,8 @@ const colors = [
   ['#fffef0', '#c5dce8', '#9abccb'],
 ]
 let mode = 'raise'
-let material = 0
+let brush = { material: 0, height: 2 }
+let sampler = 'idle'
 let batch = null
 let batchResult = null
 let current = 0
@@ -188,16 +188,25 @@ function historyStep(redo) {
 }
 
 function refresh() {
+  sampler = 'idle'
   if (!reading && notice !== 'files') showNotice('files')
   render()
 }
 
 function edit(i, shift) {
-  if (batch) {
+  if (sampler === 'active') {
+    // Read committed terrain, even when the tile is inside a pending edit.
+    const sample = IsoSprout.sampleTile(editor.cells, i)
+    if (!sample) return
+    brush = sample
+    if (batch) Object.assign(batch, brush)
+    sampler = 'picked'
+    renderBatch()
+  } else if (batch) {
     batch.corners = IsoSprout.pickCorner(batch.corners, i)
     batch.hover = null
     renderBatch()
-  } else if (editor.replace(IsoSprout.editCell(editor.cells, i, shift ? 'lower' : mode, material))) {
+  } else if (editor.replace(IsoSprout.editCell(editor.cells, i, shift ? 'lower' : mode, brush.material))) {
     batchResult = null
     refresh()
   }
@@ -229,7 +238,8 @@ $('art').addEventListener('keydown', (event) => {
   const key = event.key
   if (key === 'Enter' || key === ' ') {
     event.preventDefault()
-    if (!batch || !event.repeat) edit(current, event.shiftKey)
+    // Holding the sampling key must not start drawing after the first pick.
+    if (!event.repeat || (!batch && sampler === 'idle')) edit(current, event.shiftKey)
   } else if (key.startsWith('Arrow') || key === 'Home' || key === 'End') {
     event.preventDefault()
     tiles[IsoSprout.moveCell(current, key)].focus()
@@ -238,13 +248,13 @@ $('art').addEventListener('keydown', (event) => {
 
 function selectTools() {
   for (const button of $('colors').children)
-    button.setAttribute('aria-pressed', Number(button.dataset.mat) === (batch?.material ?? material))
+    button.setAttribute('aria-pressed', Number(button.dataset.mat) === (batch?.material ?? brush.material))
   for (const button of $('modes').children)
     button.setAttribute('aria-pressed', button.id === (batch?.action ?? mode))
 }
 
 function previewCorner(i) {
-  if (batch?.corners.length !== 1 || batch.hover === i) return
+  if (sampler === 'active' || batch?.corners.length !== 1 || batch.hover === i) return
   batch.hover = i
   renderBatch()
 }
@@ -277,8 +287,31 @@ function setText(id, text) {
   if ($(id).textContent !== text) $(id).textContent = text
 }
 
+function toggleSampler() {
+  const active = sampler !== 'active'
+  sampler = active ? 'active' : 'idle'
+  if (batch) batch.hover = null
+  renderBatch()
+  if (active) tiles[current].focus()
+  else $('sample').focus()
+}
+$('sample').onclick = toggleSampler
+
+function sampleStatus() {
+  if (sampler === 'active') return t('samplePrompt')
+  if (sampler !== 'picked') return ''
+  const { height, material } = brush
+  const key = height === 0 ? 'sampleSea' : height === heightLimit ? 'sampleMax' : 'sampled'
+  return t(key, { height, material: t(materials[material]) })
+}
+
 function renderBatch() {
   selectTools()
+  const sampling = sampler === 'active'
+  $('sample').setAttribute('aria-pressed', sampling)
+  $('art').classList.toggle('sampling', sampling)
+  setText('sample-status', sampleStatus())
+  $('batch-status').hidden = !batch && sampler !== 'idle'
   const focused = document.activeElement
   if (!batch && (focused === $('level') || focused === $('top-view') || $('batch-tools').contains(focused)))
     $('batch').focus()
@@ -288,13 +321,13 @@ function renderBatch() {
   $('level').hidden = !batch
   $('batch-tools').hidden = !batch
   $('height-row').hidden = batch?.action !== 'level'
-  setText('intro-text', t(batch ? 'batchIntro' : 'intro'))
-  setText('keys', t(batch ? 'batchKeys' : 'keys'))
+  setText('intro-text', t(sampling ? 'sampleIntro' : batch ? 'batchIntro' : 'intro'))
+  setText('keys', t(sampling ? 'sampleKeys' : batch ? 'batchKeys' : 'keys'))
 
   if (!batch) {
     markArea(null)
     $('batch-apply').disabled = true
-    $('level-height').value = defaultHeight
+    $('level-height').value = brush.height
     setText('batch-rule', '')
     setText('batch-apply', t('apply'))
     setText('batch-status', batchResult ? t(batchResult.key, batchResult.values) : t('batchIdle'))
@@ -318,7 +351,7 @@ function renderBatch() {
   const rule = action === 'level' && height === 0 ? 'seaRule' : action + 'Rule'
   setText('batch-rule', t(rule, { material: t(materials[material]), limit: heightLimit, height }))
   setText('batch-apply', t(plan?.changed === 0 ? 'noChange' : 'apply'))
-  $('batch-apply').disabled = !plan?.changed
+  $('batch-apply').disabled = sampling || !plan?.changed
 }
 
 function finishBatch(key, values) {
@@ -334,7 +367,8 @@ function cancelBatch() {
 
 $('batch').onclick = () => {
   if (batch) return cancelBatch()
-  batch = { corners: [], hover: null, action: mode, material, height: defaultHeight, top: false }
+  if (sampler === 'active') sampler = 'idle'
+  batch = { corners: [], hover: null, action: mode, ...brush, top: false }
   batchResult = null
   renderBatch()
   tiles[current].focus()
@@ -350,6 +384,7 @@ for (let h = 0; h <= heightLimit; h++) $('level-height').add(new Option(h, h))
 $('level-height').onchange = (event) => {
   const value = event.target.selectedIndex
   if (!batch || value < 0 || value > heightLimit) return
+  sampler = 'idle'
   batch.height = value
   renderBatch()
 }
@@ -368,14 +403,16 @@ materials.forEach((name, i) => {
   button.dataset.mat = i
   button.dataset.text = name
   button.onclick = () => {
+    sampler = 'idle'
     if (batch) batch.material = i
-    else material = i
+    else brush.material = i
     renderBatch()
   }
   $('colors').append(button)
 })
 for (const button of $('modes').children) {
   button.onclick = () => {
+    if (sampler === 'active') sampler = 'idle'
     if (batch) batch.action = button.id
     else if (button.id !== 'level') mode = button.id
     renderBatch()
@@ -398,6 +435,11 @@ $('undo').onclick = () => historyStep(false)
 $('redo').onclick = () => historyStep(true)
 
 document.addEventListener('keydown', (event) => {
+  if (sampler === 'active' && event.key === 'Escape') {
+    event.preventDefault()
+    toggleSampler()
+    return
+  }
   if (batch && event.key === 'Escape') {
     event.preventDefault()
     cancelBatch()
