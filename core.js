@@ -38,6 +38,12 @@ const IsoSprout = (() => {
 
   const isTile = i => inRange(i, size * size - 1)
 
+  function sampleTile(grid, index) {
+    if (!isTile(index)) return null
+    const [height, material] = grid[index]
+    return { height, material }
+  }
+
   function turnIndex(i) {
     return (i % size) * size + size - 1 - Math.floor(i / size)
   }
@@ -205,7 +211,7 @@ const IsoSprout = (() => {
 
   return {
     size, heightLimit, materials, maxBytes, version, island, flatSea,
-    turn, turnIndex, pickCorner, rectangle, previewBatch, editCell, moveCell,
+    turn, turnIndex, pickCorner, rectangle, previewBatch, sampleTile, editCell, moveCell,
     serializeProject, parseProject, readProject, createHistory,
   }
 })()

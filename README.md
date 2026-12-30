@@ -36,6 +36,12 @@ Files are read and written locally in the browser. A failed import preserves the
 
 **Rotate** moves both corners with the terrain and is a separate edit. **Cancel** or Esc discards the pending selection. Opening a valid project, loading a sample, clearing the island or stepping through history also exits selection mode. Only committed terrain is saved to JSON or exported as SVG. An unchanged selection cannot be applied and leaves Redo intact.
 
+## Sample a tile
+
+Choose **Sample** below the island, then tap a tile or use the arrow keys and Enter or Space. The tool copies the tile’s material and height once. Esc or a second tap on **Sample** cancels it. Sampling preserves your selection, terrain and undo/redo history.
+
+Try the center of **Sample island** for Snow at height 5. **Paint** reuses the material. **Select area** → **Level** uses both values. You can also sample in **Top view** with a rectangle already selected. The preview updates from the original tile and waits for **Apply**. At height 0, Paint can reuse the sampled surface, while Level always creates Sea. Height 7 is the maximum.
+
 ## Cut a channel through the island
 
 1. Select **Lower** and tap a column until it reaches sea level. Holding Shift while clicking also lowers a column.
